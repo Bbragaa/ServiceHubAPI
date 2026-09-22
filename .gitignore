@@ -1,8 +1,26 @@
+### Maven ###
+target/
+!.mvn/wrapper/maven-wrapper.jar
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+release.properties
+dependency-reduced-pom.xml
+
+### Java ###
+*.class
+*.log
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+replay_pid*
+
 ### IntelliJ IDEA ###
+.idea/
+*.iml
+*.ipr
+*.iws
 out/
-!**/src/main/**/out/
-!**/src/test/**/out/
-.kotlin
 
 ### Eclipse ###
 .apt_generated
@@ -13,8 +31,6 @@ out/
 .springBeans
 .sts4-cache
 bin/
-!**/src/main/**/bin/
-!**/src/test/**/bin/
 
 ### NetBeans ###
 /nbproject/private/
@@ -26,5 +42,13 @@ bin/
 ### VS Code ###
 .vscode/
 
-### Mac OS ###
+### Ferramentas locais ###
+.claude/
+CLAUDE.md
+
+### Sistema operacional ###
 .DS_Store
+Thumbs.db
+
+### Ambiente ###
+.env
