@@ -116,6 +116,12 @@ public class ServiceOfferingService {
         serviceRepository.deleteById(id);
     }
 
+    /** Usado nas regras @PreAuthorize: o serviço pertence ao prestador logado? */
+    @Transactional(readOnly = true)
+    public boolean isOwner(Long serviceId, Long userId) {
+        return serviceRepository.existsByIdAndProviderId(serviceId, userId);
+    }
+
     private ServiceOffering getService(Long id) {
         return serviceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Serviço", id));
     }

@@ -22,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -82,9 +83,12 @@ public class UserController {
             @ApiResponse(responseCode = "200", description = "Página de usuários retornada (pode vir vazia)"),
             @ApiResponse(responseCode = "400", description = "Valor de role inexistente ou campo de ordenação inválido",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Apenas ADMIN pode listar usuários",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PagedModel<UserResponse>> findAll(
             @Parameter(description = "Trecho do nome do usuário a buscar", example = "Silva", required = false)
             @RequestParam(required = false) String name,
@@ -126,9 +130,12 @@ public class UserController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "422", description = "Prestador com serviços cadastrados tentando virar CLIENT",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Só o próprio usuário ou um ADMIN pode alterar, e só ADMIN concede o perfil ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @PreAuthorize("hasRole('ADMIN') or (#id == principal.id and #request.role() != T(com.servicehub.model.UserRole).ADMIN)")
     public ResponseEntity<UserResponse> update(
             @Parameter(description = "Id do usuário a substituir", example = "1", required = true) @PathVariable Long id,
             @Valid @RequestBody UserRequest request) {
@@ -151,9 +158,12 @@ public class UserController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "422", description = "Prestador com serviços cadastrados tentando virar CLIENT",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Só o próprio usuário ou um ADMIN pode alterar, e só ADMIN concede o perfil ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @PreAuthorize("hasRole('ADMIN') or (#id == principal.id and #request.role() != T(com.servicehub.model.UserRole).ADMIN)")
     public ResponseEntity<UserResponse> patch(
             @Parameter(description = "Id do usuário a atualizar", example = "1", required = true) @PathVariable Long id,
             @Valid @RequestBody UserUpdateRequest request) {
@@ -170,9 +180,12 @@ public class UserController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o id informado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Apenas ADMIN pode excluir usuários",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(
             @Parameter(description = "Id do usuário a excluir", example = "7", required = true) @PathVariable Long id) {
         userService.delete(id);

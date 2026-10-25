@@ -26,4 +26,6 @@ public interface ServiceOfferingRepository extends JpaRepository<ServiceOffering
     List<ServiceOffering> findByProviderIdAndActiveTrue(Long providerId);
 
     boolean existsByProviderId(Long providerId);
+
+    boolean existsByIdAndProviderId(Long id, Long providerId);
 }
