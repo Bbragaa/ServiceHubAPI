@@ -34,6 +34,9 @@ public class UserService {
     }
 
     public UserResponse create(UserRequest request) {
+        if (request.role() == UserRole.ADMIN) {
+            throw new BusinessException("Não é possível se cadastrar como ADMIN");
+        }
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new ConflictException("O e-mail " + email + " já está cadastrado");

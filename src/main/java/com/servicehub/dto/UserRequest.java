@@ -40,7 +40,7 @@ public record UserRequest(
         @Size(max = 1000)
         String bio,
 
-        @Schema(description = "Perfil do usuário: PROVIDER (prestador) ou CLIENT (cliente)", example = "PROVIDER",
+        @Schema(description = "Perfil do usuário: PROVIDER (prestador) ou CLIENT (cliente). ADMIN não pode ser escolhido no cadastro", example = "PROVIDER",
                 requiredMode = REQUIRED)
         @NotNull
         UserRole role
