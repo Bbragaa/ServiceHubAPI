@@ -11,6 +11,7 @@ import com.servicehub.model.User;
 import com.servicehub.model.UserRole;
 import com.servicehub.repository.ServiceOfferingRepository;
 import com.servicehub.repository.UserRepository;
+import com.servicehub.util.TextSanitizer;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -37,8 +38,8 @@ public class ServiceOfferingService {
     public ServiceResponse create(ServiceRequest request) {
         validatePrice(request.price());
         ServiceOffering service = new ServiceOffering();
-        service.setTitle(request.title().trim());
-        service.setDescription(request.description());
+        service.setTitle(TextSanitizer.clean(request.title()));
+        service.setDescription(TextSanitizer.clean(request.description()));
         service.setPrice(request.price());
         service.setCategory(request.category());
         service.setProvider(getProvider(request.providerId()));
@@ -78,8 +79,8 @@ public class ServiceOfferingService {
     public ServiceResponse update(Long id, ServiceRequest request) {
         ServiceOffering service = getService(id);
         validatePrice(request.price());
-        service.setTitle(request.title().trim());
-        service.setDescription(request.description());
+        service.setTitle(TextSanitizer.clean(request.title()));
+        service.setDescription(TextSanitizer.clean(request.description()));
         service.setPrice(request.price());
         service.setCategory(request.category());
         if (!service.getProvider().getId().equals(request.providerId())) {
@@ -91,10 +92,10 @@ public class ServiceOfferingService {
     public ServiceResponse patch(Long id, ServicePatchRequest request) {
         ServiceOffering service = getService(id);
         if (request.title() != null) {
-            service.setTitle(request.title().trim());
+            service.setTitle(TextSanitizer.clean(request.title()));
         }
         if (request.description() != null) {
-            service.setDescription(request.description());
+            service.setDescription(TextSanitizer.clean(request.description()));
         }
         if (request.price() != null) {
             validatePrice(request.price());

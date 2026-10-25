@@ -10,6 +10,7 @@ import com.servicehub.model.User;
 import com.servicehub.model.UserRole;
 import com.servicehub.repository.ServiceOfferingRepository;
 import com.servicehub.repository.UserRepository;
+import com.servicehub.util.TextSanitizer;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,11 +44,11 @@ public class UserService {
         }
 
         User user = new User();
-        user.setFullName(request.fullName().trim());
+        user.setFullName(TextSanitizer.clean(request.fullName()));
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setPhone(request.phone());
-        user.setBio(request.bio());
+        user.setBio(TextSanitizer.clean(request.bio()));
         user.setRole(request.role());
         return UserResponse.from(userRepository.save(user));
     }
@@ -79,11 +80,11 @@ public class UserService {
         ensureEmailAvailable(email, id);
         ensureRoleChangeAllowed(user, request.role());
 
-        user.setFullName(request.fullName().trim());
+        user.setFullName(TextSanitizer.clean(request.fullName()));
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setPhone(request.phone());
-        user.setBio(request.bio());
+        user.setBio(TextSanitizer.clean(request.bio()));
         user.setRole(request.role());
         return UserResponse.from(userRepository.saveAndFlush(user));
     }
@@ -101,7 +102,7 @@ public class UserService {
             user.setRole(request.role());
         }
         if (request.fullName() != null) {
-            user.setFullName(request.fullName().trim());
+            user.setFullName(TextSanitizer.clean(request.fullName()));
         }
         if (request.password() != null) {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
@@ -110,7 +111,7 @@ public class UserService {
             user.setPhone(request.phone());
         }
         if (request.bio() != null) {
-            user.setBio(request.bio());
+            user.setBio(TextSanitizer.clean(request.bio()));
         }
         if (request.active() != null) {
             user.setActive(request.active());
