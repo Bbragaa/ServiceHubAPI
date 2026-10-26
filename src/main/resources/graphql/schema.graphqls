@@ -1,0 +1,64 @@
+# Endpoint alternativo da ServiceHub API (Aula 9, opção A). Mesmo JWT do REST: header Authorization: Bearer <token>
+
+type Query {
+    "Prestadores (PROVIDER), opcionalmente filtrados por trecho do nome"
+    providers(name: String): [Provider!]!
+    service(id: ID!): Service
+    "Serviços ativos de um prestador"
+    servicesByProvider(providerId: ID!): [Service!]!
+}
+
+type Mutation {
+    "Cliente contrata um serviço. CLIENT só contrata em nome próprio; ADMIN em nome de qualquer cliente"
+    bookService(serviceId: ID!, clientId: ID!): Booking!
+    "Ativa/desativa um serviço no catálogo. Apenas ADMIN ou o prestador dono"
+    updateServiceStatus(id: ID!, active: Boolean!): Service!
+}
+
+type Provider {
+    id: ID!
+    fullName: String!
+    email: String!
+    phone: String
+    bio: String
+    active: Boolean!
+    services: [Service!]!
+}
+
+type Service {
+    id: ID!
+    title: String!
+    description: String
+    price: Float!
+    category: ServiceCategory!
+    active: Boolean!
+    provider: Provider!
+}
+
+type Booking {
+    id: ID!
+    service: Service!
+    clientId: ID!
+    clientName: String!
+    status: BookingStatus!
+    totalPrice: Float!
+    createdAt: String!
+}
+
+enum ServiceCategory {
+    ELECTRICAL
+    PLUMBING
+    CLEANING
+    TUTORING
+    TECHNOLOGY
+    BEAUTY
+    OTHER
+}
+
+enum BookingStatus {
+    PENDING
+    ACCEPTED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+}
