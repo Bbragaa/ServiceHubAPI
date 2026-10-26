@@ -1,0 +1,91 @@
+package com.servicehub.service;
+
+import com.servicehub.dto.BookingResponse;
+import com.servicehub.exception.BusinessException;
+import com.servicehub.model.Booking;
+import com.servicehub.model.BookingStatus;
+import com.servicehub.model.ServiceCategory;
+import com.servicehub.model.ServiceOffering;
+import com.servicehub.model.UserRole;
+import com.servicehub.repository.BookingRepository;
+import com.servicehub.repository.ServiceOfferingRepository;
+import com.servicehub.repository.UserRepository;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import static com.servicehub.service.ServiceOfferingServiceTest.user;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BookingServiceTest {
+
+    @Mock
+    BookingRepository bookingRepository;
+
+    @Mock
+    ServiceOfferingRepository serviceRepository;
+
+    @Mock
+    UserRepository userRepository;
+
+    @InjectMocks
+    BookingService bookingService;
+
+    @Test
+    @DisplayName("deve criar agendamento PENDING copiando o preço atual do serviço")
+    void deveAgendarComPrecoDoServico() {
+        when(serviceRepository.findById(10L)).thenReturn(Optional.of(service(true)));
+        when(userRepository.findById(5L)).thenReturn(Optional.of(user(5L, UserRole.CLIENT)));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookingResponse response = bookingService.book(10L, 5L);
+
+        assertThat(response.status()).isEqualTo(BookingStatus.PENDING);
+        assertThat(response.totalPrice()).isEqualByComparingTo("150.00");
+        assertThat(response.clientId()).isEqualTo(5L);
+    }
+
+    @Test
+    @DisplayName("deve recusar agendamento quando o serviço está inativo")
+    void deveLancarExcecaoQuandoServicoInativo() {
+        when(serviceRepository.findById(10L)).thenReturn(Optional.of(service(false)));
+
+        assertThatThrownBy(() -> bookingService.book(10L, 5L)).isInstanceOf(BusinessException.class);
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("deve recusar agendamento quando quem contrata não é CLIENT")
+    void deveLancarExcecaoQuandoContratanteNaoEhCliente() {
+        when(serviceRepository.findById(10L)).thenReturn(Optional.of(service(true)));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, UserRole.PROVIDER)));
+
+        assertThatThrownBy(() -> bookingService.book(10L, 1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("CLIENT");
+        verify(bookingRepository, never()).save(any());
+    }
+
+    private static ServiceOffering service(boolean active) {
+        ServiceOffering service = new ServiceOffering();
+        service.setId(10L);
+        service.setTitle("Instalação elétrica");
+        service.setPrice(new BigDecimal("150.00"));
+        service.setCategory(ServiceCategory.ELECTRICAL);
+        service.setActive(active);
+        service.setProvider(user(1L, UserRole.PROVIDER));
+        return service;
+    }
+}
