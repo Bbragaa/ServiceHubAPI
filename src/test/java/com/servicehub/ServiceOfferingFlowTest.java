@@ -2,11 +2,13 @@ package com.servicehub;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,14 +22,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Testa o fluxo do CRUD de serviços de ponta a ponta (controller → service → repository → PostgreSQL).
- * Pré-requisito: banco rodando com "docker compose up -d". Cada teste roda em uma transação
- * que sofre rollback ao final, então os dados do banco não são alterados.
+ * Teste de integração do fluxo de serviços de ponta a ponta (filtro JWT → controller → service → repository → H2):
+ * cadastro, login, chamadas com Bearer e as respostas 401/403 da segurança. Cada teste roda em uma
+ * transação que sofre rollback ao final.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @Transactional
 class ServiceOfferingFlowTest {
+
+    private static final String PASSWORD = "SenhaForte@123";
 
     @Autowired
     private MockMvc mockMvc;
@@ -36,61 +41,114 @@ class ServiceOfferingFlowTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void crudDeServicos() throws Exception {
+    @DisplayName("fluxo completo: prestador faz login, cria, busca e exclui o próprio serviço")
+    void deveExecutarCrudDeServicosComTokenDoPrestador() throws Exception {
         long providerId = createUser("prestador.teste@servicehub.com", "PROVIDER");
+        String token = login("prestador.teste@servicehub.com");
 
         String body = """
                 {"title": "Instalação de chuveiro", "description": "Troca completa", "price": 120.00,
                  "category": "ELECTRICAL", "providerId": %d}
                 """.formatted(providerId);
-        String created = mockMvc.perform(post("/api/v1/services").contentType(MediaType.APPLICATION_JSON).content(body))
+        String created = mockMvc.perform(post("/api/v1/services").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString("/api/v1/services/")))
                 .andExpect(jsonPath("$.providerName").value("Prestador Teste"))
                 .andReturn().getResponse().getContentAsString();
         long serviceId = objectMapper.readTree(created).get("id").asLong();
 
-        mockMvc.perform(get("/api/v1/services/{id}", serviceId))
+        mockMvc.perform(get("/api/v1/services/{id}", serviceId).header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Instalação de chuveiro"));
 
-        mockMvc.perform(get("/api/v1/services/{id}", 999_999))
+        mockMvc.perform(get("/api/v1/services/{id}", 999_999).header("Authorization", token))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
 
-        mockMvc.perform(post("/api/v1/services").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/services").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\": \"\", \"price\": -10, \"category\": \"ELECTRICAL\", \"providerId\": 1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details", hasItem(containsString("price"))))
                 .andExpect(jsonPath("$.details", hasItem(containsString("title"))));
 
-        mockMvc.perform(delete("/api/v1/services/{id}", serviceId))
+        mockMvc.perform(delete("/api/v1/services/{id}", serviceId).header("Authorization", token))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/v1/services/{id}", serviceId))
+        mockMvc.perform(get("/api/v1/services/{id}", serviceId).header("Authorization", token))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void clienteNaoPodeCadastrarServico() throws Exception {
-        long clientId = createUser("cliente.teste@servicehub.com", "CLIENT");
+    @DisplayName("deve retornar 401 quando a rota protegida é chamada sem token ou com token adulterado")
+    void deveRetornar401QuandoSemTokenValido() throws Exception {
+        mockMvc.perform(get("/api/v1/services")).andExpect(status().isUnauthorized());
 
-        mockMvc.perform(post("/api/v1/services").contentType(MediaType.APPLICATION_JSON)
+        createUser("cliente.teste@servicehub.com", "CLIENT");
+        String token = login("cliente.teste@servicehub.com");
+        mockMvc.perform(get("/api/v1/services").header("Authorization", token + "x"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("deve retornar 401 quando a senha do login está errada")
+    void deveRetornar401QuandoSenhaErrada() throws Exception {
+        createUser("cliente.teste@servicehub.com", "CLIENT");
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"cliente.teste@servicehub.com\", \"password\": \"errada123\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    @DisplayName("deve retornar 403 quando CLIENT tenta cadastrar serviço ou listar usuários")
+    void deveRetornar403QuandoClienteAcessaRotaRestrita() throws Exception {
+        long clientId = createUser("cliente.teste@servicehub.com", "CLIENT");
+        String token = login("cliente.teste@servicehub.com");
+
+        mockMvc.perform(post("/api/v1/services").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title": "Faxina", "price": 100.00, "category": "CLEANING", "providerId": %d}
                                 """.formatted(clientId)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(get("/api/v1/users").header("Authorization", token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("deve retornar 422 quando alguém tenta se cadastrar como ADMIN")
+    void deveRetornar422QuandoCadastroPublicoComoAdmin() throws Exception {
+        mockMvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName": "Intruso", "email": "intruso@servicehub.com", "password": "%s", "role": "ADMIN"}
+                                """.formatted(PASSWORD)))
                 .andExpect(status().isUnprocessableEntity());
     }
 
     private long createUser(String email, String role) throws Exception {
         String body = """
-                {"fullName": "%s", "email": "%s", "password": "SenhaForte@123", "role": "%s"}
-                """.formatted(role.equals("PROVIDER") ? "Prestador Teste" : "Cliente Teste", email, role);
+                {"fullName": "%s", "email": "%s", "password": "%s", "role": "%s"}
+                """.formatted(role.equals("PROVIDER") ? "Prestador Teste" : "Cliente Teste", email, PASSWORD, role);
         String response = mockMvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(response);
         return json.get("id").asLong();
+    }
+
+    /** Faz login e devolve o valor pronto para o header Authorization. */
+    private String login(String email) throws Exception {
+        String response = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("Bearer"))
+                .andReturn().getResponse().getContentAsString();
+        return "Bearer " + objectMapper.readTree(response).get("token").asText();
     }
 }
