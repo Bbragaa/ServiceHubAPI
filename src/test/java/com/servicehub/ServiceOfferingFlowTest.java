@@ -87,11 +87,15 @@ class ServiceOfferingFlowTest {
     @Test
     @DisplayName("deve retornar 401 quando a rota protegida é chamada sem token ou com token adulterado")
     void deveRetornar401QuandoSemTokenValido() throws Exception {
-        mockMvc.perform(get("/api/v1/services")).andExpect(status().isUnauthorized());
+        String body = "{\"title\": \"Teste\", \"price\": 10, \"category\": \"OUTROS\"}";
+        mockMvc.perform(post("/api/v1/services").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
-        createUser("cliente.teste@servicehub.com", "CLIENT");
-        String token = login("cliente.teste@servicehub.com");
-        mockMvc.perform(get("/api/v1/services").header("Authorization", token + "x"))
+        createUser("prestador.teste@servicehub.com", "PROVIDER");
+        String token = login("prestador.teste@servicehub.com");
+        mockMvc.perform(post("/api/v1/services").header("Authorization", token + "x")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -63,9 +63,19 @@ class ServiceOfferingControllerTest {
     private final User client = account(5L, UserRole.CLIENT);
 
     @Test
-    @DisplayName("GET /api/v1/services/{id} deve retornar 401 sem autenticação")
+    @DisplayName("POST /api/v1/services deve retornar 401 sem autenticação")
     void deveRetornar401QuandoSemAutenticacao() throws Exception {
-        mockMvc.perform(get("/api/v1/services/1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/services").contentType(MediaType.APPLICATION_JSON).content(json(validRequest())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.type").value("urn:servicehub:problem:unauthorized"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/services/{id} deve ser público")
+    void deveRetornarServicoSemAutenticacao() throws Exception {
+        when(serviceOfferingService.findById(1L)).thenReturn(response(1L, "Instalação elétrica residencial"));
+
+        mockMvc.perform(get("/api/v1/services/1")).andExpect(status().isOk());
     }
 
     @Test
