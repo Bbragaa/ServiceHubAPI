@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -82,30 +83,22 @@ class ServiceOfferingControllerTest {
     @DisplayName("POST /api/v1/services deve retornar 403 quando CLIENT tenta cadastrar serviço")
     void deveRetornar403QuandoClienteCadastraServico() throws Exception {
         mockMvc.perform(post("/api/v1/services").with(user(client))
-                        .contentType(MediaType.APPLICATION_JSON).content(json(validRequest(5L))))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(validRequest())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
-        verify(serviceOfferingService, never()).create(any());
+        verify(serviceOfferingService, never()).create(any(), any());
     }
 
     @Test
     @DisplayName("POST /api/v1/services deve retornar 201 e Location quando PROVIDER cadastra o próprio serviço")
     void deveCriarServicoQuandoPrestadorCadastraParaSiMesmo() throws Exception {
-        when(serviceOfferingService.create(any(ServiceRequest.class))).thenReturn(response(10L, "Troca de chuveiro"));
+        when(serviceOfferingService.create(any(ServiceRequest.class), eq(1L))).thenReturn(response(10L, "Troca de chuveiro"));
 
         mockMvc.perform(post("/api/v1/services").with(user(provider))
-                        .contentType(MediaType.APPLICATION_JSON).content(json(validRequest(1L))))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(validRequest())))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString("/api/v1/services/10")))
                 .andExpect(jsonPath("$.id").value(10));
-    }
-
-    @Test
-    @DisplayName("POST /api/v1/services deve retornar 403 quando PROVIDER cadastra em nome de outro prestador")
-    void deveRetornar403QuandoPrestadorCadastraParaOutro() throws Exception {
-        mockMvc.perform(post("/api/v1/services").with(user(provider))
-                        .contentType(MediaType.APPLICATION_JSON).content(json(validRequest(2L))))
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -113,7 +106,7 @@ class ServiceOfferingControllerTest {
     void deveRetornar400QuandoCamposInvalidos() throws Exception {
         mockMvc.perform(post("/api/v1/services").with(user(provider))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\": \"\", \"price\": 0, \"category\": \"ELETRICA\", \"providerId\": 1}"))
+                        .content("{\"title\": \"\", \"price\": 0, \"category\": \"ELETRICA\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("title")))
                 .andExpect(jsonPath("$.errors[*].field", hasItem("price")));
@@ -133,9 +126,8 @@ class ServiceOfferingControllerTest {
         return objectMapper.writeValueAsString(body);
     }
 
-    private static ServiceRequest validRequest(Long providerId) {
-        return new ServiceRequest("Troca de chuveiro", null, new BigDecimal("80.00"), ServiceCategory.ELETRICA,
-                providerId);
+    private static ServiceRequest validRequest() {
+        return new ServiceRequest("Troca de chuveiro", null, new BigDecimal("80.00"), ServiceCategory.ELETRICA);
     }
 
     private static ServiceResponse response(Long id, String title) {

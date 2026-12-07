@@ -49,21 +49,21 @@ class ServiceOfferingServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, UserRole.PROVIDER)));
         when(serviceRepository.save(any(ServiceOffering.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var request = new ServiceRequest("Instalação <script>alert(1)</script>", null, new BigDecimal("150.00"),
-                ServiceCategory.ELETRICA, 1L);
+                ServiceCategory.ELETRICA);
 
-        ServiceResponse response = serviceOfferingService.create(request);
+        ServiceResponse response = serviceOfferingService.create(request, 1L);
 
         assertThat(response.title()).isEqualTo("Instalação &lt;script&gt;alert(1)&lt;/script&gt;");
         verify(serviceRepository, times(1)).save(any(ServiceOffering.class));
     }
 
     @Test
-    @DisplayName("deve lançar BusinessException quando o providerId pertence a um CLIENT")
+    @DisplayName("deve lançar BusinessException quando o usuário autenticado é um CLIENT")
     void deveLancarExcecaoQuandoProviderEhCliente() {
         when(userRepository.findById(5L)).thenReturn(Optional.of(user(5L, UserRole.CLIENT)));
-        var request = new ServiceRequest("Faxina", null, new BigDecimal("100.00"), ServiceCategory.LIMPEZA, 5L);
+        var request = new ServiceRequest("Faxina", null, new BigDecimal("100.00"), ServiceCategory.LIMPEZA);
 
-        assertThatThrownBy(() -> serviceOfferingService.create(request))
+        assertThatThrownBy(() -> serviceOfferingService.create(request, 5L))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("não é um prestador");
         verify(serviceRepository, never()).save(any());

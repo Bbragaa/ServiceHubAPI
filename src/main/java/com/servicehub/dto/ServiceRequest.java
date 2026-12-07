@@ -6,14 +6,14 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
-@Schema(description = "Dados para cadastrar (POST) ou substituir por completo (PUT) um serviço")
+@Schema(description = "Dados para cadastrar (POST) ou substituir por completo (PUT) um serviço. "
+        + "Não há providerId: o prestador é sempre o usuário do token")
 public record ServiceRequest(
 
         @Schema(description = "Título do serviço", example = "Instalação elétrica residencial", requiredMode = REQUIRED,
@@ -36,12 +36,6 @@ public record ServiceRequest(
 
         @Schema(description = "Categoria do serviço", example = "ELETRICA", requiredMode = REQUIRED)
         @NotNull
-        ServiceCategory category,
-
-        @Schema(description = "Id do usuário prestador (role PROVIDER) que oferece o serviço", example = "1",
-                requiredMode = REQUIRED)
-        @NotNull
-        @Positive
-        Long providerId
+        ServiceCategory category
 ) {
 }

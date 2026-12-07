@@ -47,14 +47,16 @@ class ServiceOfferingFlowTest {
         long providerId = createUser("prestador.teste@servicehub.com", "PROVIDER");
         String token = login("prestador.teste@servicehub.com");
 
+        // Sem providerId no corpo: o prestador vem do token (RN04)
         String body = """
                 {"title": "Instalação de chuveiro", "description": "Troca completa", "price": 120.00,
-                 "category": "ELETRICA", "providerId": %d}
-                """.formatted(providerId);
+                 "category": "ELETRICA"}
+                """;
         String created = mockMvc.perform(post("/api/v1/services").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString("/api/v1/services/")))
+                .andExpect(jsonPath("$.providerId").value(providerId))
                 .andExpect(jsonPath("$.providerName").value("Prestador Teste"))
                 .andReturn().getResponse().getContentAsString();
         long serviceId = objectMapper.readTree(created).get("id").asLong();
@@ -69,7 +71,7 @@ class ServiceOfferingFlowTest {
 
         mockMvc.perform(post("/api/v1/services").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\": \"\", \"price\": -10, \"category\": \"ELETRICA\", \"providerId\": 1}"))
+                        .content("{\"title\": \"\", \"price\": -10, \"category\": \"ELETRICA\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("price")))
                 .andExpect(jsonPath("$.errors[*].field", hasItem("title")));
@@ -107,14 +109,14 @@ class ServiceOfferingFlowTest {
     @Test
     @DisplayName("deve retornar 403 quando CLIENT tenta cadastrar serviço ou listar usuários")
     void deveRetornar403QuandoClienteAcessaRotaRestrita() throws Exception {
-        long clientId = createUser("cliente.teste@servicehub.com", "CLIENT");
+        createUser("cliente.teste@servicehub.com", "CLIENT");
         String token = login("cliente.teste@servicehub.com");
 
         mockMvc.perform(post("/api/v1/services").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "Faxina", "price": 100.00, "category": "LIMPEZA", "providerId": %d}
-                                """.formatted(clientId)))
+                                {"title": "Faxina", "price": 100.00, "category": "LIMPEZA"}
+                                """))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:servicehub:problem:forbidden"))

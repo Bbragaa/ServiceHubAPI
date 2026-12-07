@@ -4,6 +4,7 @@ import com.servicehub.dto.ServicePatchRequest;
 import com.servicehub.dto.ServiceRequest;
 import com.servicehub.dto.ServiceResponse;
 import com.servicehub.model.ServiceCategory;
+import com.servicehub.model.User;
 import com.servicehub.service.ServiceOfferingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,6 +21,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -49,26 +51,25 @@ public class ServiceOfferingController {
 
     @PostMapping
     @Operation(summary = "Cadastrar novo serviço de um prestador",
-            description = "Cria um serviço vinculado ao prestador indicado em providerId. O usuário precisa existir, "
-                    + "ter o perfil PROVIDER e estar ativo, e o preço deve ser maior que zero. Retorna o serviço criado "
+            description = "Cria um serviço do prestador autenticado (o providerId vem do token). O prestador precisa "
+                    + "estar ativo, e o preço deve ser maior que zero. Retorna o serviço criado "
                     + "e o header Location com a URI do novo recurso.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Serviço cadastrado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Campos obrigatórios ausentes, preço menor ou igual a "
                     + "zero, categoria inexistente ou JSON malformado",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "404", description = "Nenhum usuário com o providerId informado",
+            @ApiResponse(responseCode = "409", description = "O prestador autenticado está inativo",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "409", description = "O usuário informado não é PROVIDER ou está inativo",
-                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o próprio PROVIDER (providerId igual ao usuário logado)",
+            @ApiResponse(responseCode = "403", description = "Apenas usuários PROVIDER publicam serviços",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @PreAuthorize("hasRole('ADMIN') or (hasRole('PROVIDER') and #request.providerId() == principal.id)")
-    public ResponseEntity<ServiceResponse> create(@Valid @RequestBody ServiceRequest request) {
-        ServiceResponse created = serviceOfferingService.create(request);
+    @PreAuthorize("hasRole('PROVIDER')")
+    public ResponseEntity<ServiceResponse> create(@Valid @RequestBody ServiceRequest request,
+                                                  @AuthenticationPrincipal User currentUser) {
+        ServiceResponse created = serviceOfferingService.create(request, currentUser.getId());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
@@ -120,22 +121,20 @@ public class ServiceOfferingController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Substituir todos os dados de um serviço",
-            description = "Atualização completa: título, preço, categoria e providerId são obrigatórios; a descrição "
-                    + "omitida é apagada. Se o providerId mudar, o novo usuário também precisa ser um PROVIDER ativo.")
+            description = "Atualização completa: título, preço e categoria são obrigatórios; a descrição "
+                    + "omitida é apagada. O prestador do serviço não muda.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Serviço substituído com sucesso"),
             @ApiResponse(responseCode = "400", description = "Dados inválidos, JSON malformado ou id em formato inválido",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "404", description = "Serviço ou novo prestador não encontrado",
+            @ApiResponse(responseCode = "404", description = "Serviço não encontrado",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "409", description = "O novo providerId não é um PROVIDER ativo",
-                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o PROVIDER dono do serviço, sem transferi-lo para outro prestador",
+            @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o PROVIDER dono do serviço",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @PreAuthorize("hasRole('ADMIN') or (@serviceOfferingService.isOwner(#id, principal.id) and #request.providerId() == principal.id)")
+    @PreAuthorize("hasRole('ADMIN') or @serviceOfferingService.isOwner(#id, principal.id)")
     public ResponseEntity<ServiceResponse> update(
             @Parameter(description = "Id do serviço a substituir", example = "1", required = true) @PathVariable Long id,
             @Valid @RequestBody ServiceRequest request) {

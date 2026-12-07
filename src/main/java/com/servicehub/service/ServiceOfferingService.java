@@ -35,14 +35,15 @@ public class ServiceOfferingService {
         this.userRepository = userRepository;
     }
 
-    public ServiceResponse create(ServiceRequest request) {
+    /** RN04: o prestador é sempre o usuário autenticado, nunca um id vindo do corpo. */
+    public ServiceResponse create(ServiceRequest request, Long providerId) {
         validatePrice(request.price());
         ServiceOffering service = new ServiceOffering();
         service.setTitle(TextSanitizer.clean(request.title()));
         service.setDescription(TextSanitizer.clean(request.description()));
         service.setPrice(request.price());
         service.setCategory(request.category());
-        service.setProvider(getProvider(request.providerId()));
+        service.setProvider(getProvider(providerId));
         return ServiceResponse.from(serviceRepository.save(service));
     }
 
@@ -83,9 +84,6 @@ public class ServiceOfferingService {
         service.setDescription(TextSanitizer.clean(request.description()));
         service.setPrice(request.price());
         service.setCategory(request.category());
-        if (!service.getProvider().getId().equals(request.providerId())) {
-            service.setProvider(getProvider(request.providerId()));
-        }
         return ServiceResponse.from(serviceRepository.saveAndFlush(service));
     }
 
