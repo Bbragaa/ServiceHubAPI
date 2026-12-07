@@ -4,6 +4,7 @@ import com.servicehub.dto.BookingRequest;
 import com.servicehub.dto.BookingResponse;
 import com.servicehub.exception.BusinessException;
 import com.servicehub.exception.InvalidParameterException;
+import com.servicehub.exception.InvalidStateTransitionException;
 import com.servicehub.exception.ResourceNotFoundException;
 import com.servicehub.model.Booking;
 import com.servicehub.model.BookingStatus;
@@ -73,6 +74,26 @@ public class BookingService {
     }
 
     /**
+     * RN08: tabela da seção 4 do Mapa. Quem não participa da ordem recebe 403 antes de a transição ser avaliada;
+     * transição fora da máquina de estados é 409; transição válida feita pela pessoa errada é 403.
+     */
+    public BookingResponse changeStatus(Long id, BookingStatus target, User currentUser) {
+        Booking booking = getBooking(id);
+        ensureParticipant(booking, currentUser);
+
+        BookingStatus current = booking.getStatus();
+        if (!current.canTransitionTo(target)) {
+            throw new InvalidStateTransitionException(current, target);
+        }
+        if (!isAllowedToMove(booking, target, currentUser)) {
+            throw new AccessDeniedException("Você não pode mudar esta ordem para " + target);
+        }
+
+        booking.setStatus(target);
+        return BookingResponse.from(bookingRepository.saveAndFlush(booking));
+    }
+
+    /**
      * RN06: CLIENT e PROVIDER contratam; ADMIN não abre ordens; ninguém contrata o próprio serviço;
      * o serviço precisa estar ativo. RN07: totalPrice é uma cópia do preço atual do serviço.
      */
@@ -101,6 +122,17 @@ public class BookingService {
         booking.setScheduledAt(scheduledAt);
         booking.setNotes(TextSanitizer.clean(notes));
         return BookingResponse.from(bookingRepository.save(booking));
+    }
+
+    /** Aceitar, iniciar e concluir: só o prestador dono. Cancelar: quem abriu a ordem ou o prestador. ADMIN: tudo. */
+    private static boolean isAllowedToMove(Booking booking, BookingStatus target, User user) {
+        if (user.getRole() == UserRole.ADMIN) {
+            return true;
+        }
+        if (target == BookingStatus.CANCELLED) {
+            return isClient(booking, user) || isProvider(booking, user);
+        }
+        return isProvider(booking, user);
     }
 
     private Booking getBooking(Long id) {

@@ -2,6 +2,7 @@ package com.servicehub.controller;
 
 import com.servicehub.dto.BookingRequest;
 import com.servicehub.dto.BookingResponse;
+import com.servicehub.dto.BookingStatusRequest;
 import com.servicehub.model.BookingStatus;
 import com.servicehub.model.User;
 import com.servicehub.service.BookingService;
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -102,5 +104,27 @@ public class ServiceRequestController {
             @Parameter(description = "Id da ordem", example = "1") @PathVariable Long id,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(bookingService.findById(id, currentUser));
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Mudar o status da ordem",
+            description = "PENDING → ACCEPTED → IN_PROGRESS → COMPLETED pelo prestador dono; PENDING ou ACCEPTED → "
+                    + "CANCELLED por quem abriu a ordem ou pelo prestador. Qualquer outra combinação é 409.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Status alterado"),
+            @ApiResponse(responseCode = "400", description = "status ausente ou inexistente",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "Você não participa da ordem ou não pode fazer esta "
+                    + "transição", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "Ordem não encontrada",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "Transição inválida (ex.: COMPLETED → PENDING)",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    public ResponseEntity<BookingResponse> changeStatus(
+            @Parameter(description = "Id da ordem", example = "1") @PathVariable Long id,
+            @Valid @RequestBody BookingStatusRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(bookingService.changeStatus(id, request.status(), currentUser));
     }
 }

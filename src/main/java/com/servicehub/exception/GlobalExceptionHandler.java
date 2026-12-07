@@ -47,6 +47,13 @@ public class GlobalExceptionHandler {
                 request);
     }
 
+    @ExceptionHandler(InvalidStateTransitionException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidTransition(InvalidStateTransitionException ex,
+                                                                 HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, ProblemTypes.INVALID_TRANSITION, "Transição de status inválida",
+                ex.getMessage(), request);
+    }
+
     /** Garante o 409 mesmo se duas requisições simultâneas passarem pela checagem de e-mail duplicado. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex,

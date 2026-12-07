@@ -2,6 +2,7 @@ package com.servicehub.service;
 
 import com.servicehub.dto.BookingResponse;
 import com.servicehub.exception.BusinessException;
+import com.servicehub.exception.InvalidStateTransitionException;
 import com.servicehub.model.Booking;
 import com.servicehub.model.BookingStatus;
 import com.servicehub.model.ServiceCategory;
@@ -100,6 +101,67 @@ class BookingServiceTest {
 
         assertThatThrownBy(() -> bookingService.book(10L, 9L)).isInstanceOf(AccessDeniedException.class);
         verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RN08: o prestador dono deve conseguir aceitar uma ordem PENDING")
+    void devePermitirQuePrestadorAceiteOrdemPendente() {
+        when(bookingRepository.findById(30L)).thenReturn(Optional.of(booking(BookingStatus.PENDING)));
+        when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookingResponse response = bookingService.changeStatus(30L, BookingStatus.ACCEPTED, user(1L, UserRole.PROVIDER));
+
+        assertThat(response.status()).isEqualTo(BookingStatus.ACCEPTED);
+    }
+
+    @Test
+    @DisplayName("RN08: ordem COMPLETED não volta para PENDING (409 invalid-transition)")
+    void deveLancarExcecaoQuandoOrdemConcluidaVoltaParaPendente() {
+        when(bookingRepository.findById(30L)).thenReturn(Optional.of(booking(BookingStatus.COMPLETED)));
+
+        assertThatThrownBy(() -> bookingService.changeStatus(30L, BookingStatus.PENDING, user(1L, UserRole.PROVIDER)))
+                .isInstanceOf(InvalidStateTransitionException.class)
+                .hasMessage("Não é possível mudar de COMPLETED para PENDING.");
+        verify(bookingRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("RN08: o cliente não pode aceitar a própria ordem (403)")
+    void deveNegarQuandoClienteAceitaOrdem() {
+        when(bookingRepository.findById(30L)).thenReturn(Optional.of(booking(BookingStatus.PENDING)));
+
+        assertThatThrownBy(() -> bookingService.changeStatus(30L, BookingStatus.ACCEPTED, user(5L, UserRole.CLIENT)))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("RN08: o cliente pode cancelar a própria ordem PENDING")
+    void devePermitirQueClienteCanceleOrdemPendente() {
+        when(bookingRepository.findById(30L)).thenReturn(Optional.of(booking(BookingStatus.PENDING)));
+        when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookingResponse response = bookingService.changeStatus(30L, BookingStatus.CANCELLED, user(5L, UserRole.CLIENT));
+
+        assertThat(response.status()).isEqualTo(BookingStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("RN13: quem não participa da ordem recebe 403 antes de a transição ser avaliada")
+    void deveNegarQuandoTerceiroMudaStatus() {
+        when(bookingRepository.findById(30L)).thenReturn(Optional.of(booking(BookingStatus.COMPLETED)));
+
+        assertThatThrownBy(() -> bookingService.changeStatus(30L, BookingStatus.PENDING, user(7L, UserRole.CLIENT)))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    private static Booking booking(BookingStatus status) {
+        Booking booking = new Booking();
+        booking.setId(30L);
+        booking.setService(service(true));
+        booking.setClient(user(5L, UserRole.CLIENT));
+        booking.setTotalPrice(new BigDecimal("150.00"));
+        booking.setStatus(status);
+        return booking;
     }
 
     private static ServiceOffering service(boolean active) {
