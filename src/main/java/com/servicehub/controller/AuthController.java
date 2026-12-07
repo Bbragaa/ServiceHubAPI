@@ -1,6 +1,5 @@
 package com.servicehub.controller;
 
-import com.servicehub.dto.ErrorResponse;
 import com.servicehub.dto.LoginRequest;
 import com.servicehub.dto.LoginResponse;
 import com.servicehub.model.User;
@@ -12,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -40,9 +40,9 @@ public class AuthController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Login realizado; token no corpo"),
             @ApiResponse(responseCode = "400", description = "E-mail ou senha ausentes ou em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Credenciais inválidas ou usuário inativo",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         var authentication = authenticationManager.authenticate(

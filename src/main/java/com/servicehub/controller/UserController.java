@@ -1,6 +1,5 @@
 package com.servicehub.controller;
 
-import com.servicehub.dto.ErrorResponse;
 import com.servicehub.dto.ServiceResponse;
 import com.servicehub.dto.UserRequest;
 import com.servicehub.dto.UserResponse;
@@ -21,6 +20,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -61,11 +61,11 @@ public class UserController {
             @ApiResponse(responseCode = "201", description = "Usuário cadastrado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Campos obrigatórios ausentes, e-mail inválido, senha "
                     + "curta, role inexistente ou JSON malformado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "Já existe um usuário cadastrado com este e-mail",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<UserResponse> create(@Valid @RequestBody UserRequest request) {
         UserResponse created = userService.create(request);
@@ -82,11 +82,11 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Página de usuários retornada (pode vir vazia)"),
             @ApiResponse(responseCode = "400", description = "Valor de role inexistente ou campo de ordenação inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Apenas ADMIN pode listar usuários",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PagedModel<UserResponse>> findAll(
@@ -104,11 +104,11 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Usuário encontrado"),
             @ApiResponse(responseCode = "400", description = "Id em formato inválido (ex.: texto no lugar de número)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<UserResponse> findById(
             @Parameter(description = "Id do usuário", example = "1", required = true) @PathVariable Long id) {
@@ -123,17 +123,17 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Usuário substituído com sucesso"),
             @ApiResponse(responseCode = "400", description = "Dados inválidos, JSON malformado ou id em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "O e-mail informado já pertence a outro usuário",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "422", description = "Prestador com serviços cadastrados tentando virar CLIENT",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "Prestador com serviços cadastrados tentando virar CLIENT",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Só o próprio usuário ou um ADMIN pode alterar, e só ADMIN concede o perfil ADMIN",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN') or (#id == principal.id and #request.role() != T(com.servicehub.model.UserRole).ADMIN)")
     public ResponseEntity<UserResponse> update(
@@ -151,17 +151,17 @@ public class UserController {
             @ApiResponse(responseCode = "200", description = "Usuário atualizado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Algum campo enviado é inválido, JSON malformado ou id "
                     + "em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "O novo e-mail já pertence a outro usuário",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "422", description = "Prestador com serviços cadastrados tentando virar CLIENT",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "Prestador com serviços cadastrados tentando virar CLIENT",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Só o próprio usuário ou um ADMIN pode alterar, e só ADMIN concede o perfil ADMIN",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN') or (#id == principal.id and #request.role() != T(com.servicehub.model.UserRole).ADMIN)")
     public ResponseEntity<UserResponse> patch(
@@ -177,13 +177,13 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Usuário excluído; sem corpo na resposta"),
             @ApiResponse(responseCode = "400", description = "Id em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Apenas ADMIN pode excluir usuários",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(
@@ -200,11 +200,11 @@ public class UserController {
             @ApiResponse(responseCode = "200", description = "Lista de serviços do prestador (pode vir vazia)",
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = ServiceResponse.class)))),
             @ApiResponse(responseCode = "400", description = "Id em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<List<ServiceResponse>> findServicesByProvider(
             @Parameter(description = "Id do usuário prestador", example = "1", required = true) @PathVariable Long id) {

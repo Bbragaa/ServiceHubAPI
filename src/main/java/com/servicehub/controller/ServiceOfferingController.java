@@ -1,6 +1,5 @@
 package com.servicehub.controller;
 
-import com.servicehub.dto.ErrorResponse;
 import com.servicehub.dto.ServicePatchRequest;
 import com.servicehub.dto.ServiceRequest;
 import com.servicehub.dto.ServiceResponse;
@@ -18,6 +17,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -56,15 +56,15 @@ public class ServiceOfferingController {
             @ApiResponse(responseCode = "201", description = "Serviço cadastrado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Campos obrigatórios ausentes, preço menor ou igual a "
                     + "zero, categoria inexistente ou JSON malformado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum usuário com o providerId informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "422", description = "O usuário informado não é PROVIDER ou está inativo",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "O usuário informado não é PROVIDER ou está inativo",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o próprio PROVIDER (providerId igual ao usuário logado)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN') or (hasRole('PROVIDER') and #request.providerId() == principal.id)")
     public ResponseEntity<ServiceResponse> create(@Valid @RequestBody ServiceRequest request) {
@@ -83,11 +83,11 @@ public class ServiceOfferingController {
             @ApiResponse(responseCode = "200", description = "Página de serviços retornada (pode vir vazia)"),
             @ApiResponse(responseCode = "400", description = "Categoria inexistente, preço em formato inválido ou "
                     + "campo de ordenação inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "422", description = "minPrice maior que maxPrice",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "minPrice maior que maxPrice",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<PagedModel<ServiceResponse>> findAll(
             @Parameter(description = "Categoria do serviço", example = "ELECTRICAL", required = false)
@@ -107,11 +107,11 @@ public class ServiceOfferingController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Serviço encontrado"),
             @ApiResponse(responseCode = "400", description = "Id em formato inválido (ex.: texto no lugar de número)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum serviço com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<ServiceResponse> findById(
             @Parameter(description = "Id do serviço", example = "1", required = true) @PathVariable Long id) {
@@ -125,15 +125,15 @@ public class ServiceOfferingController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Serviço substituído com sucesso"),
             @ApiResponse(responseCode = "400", description = "Dados inválidos, JSON malformado ou id em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Serviço ou novo prestador não encontrado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "422", description = "O novo providerId não é um PROVIDER ativo",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "O novo providerId não é um PROVIDER ativo",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o PROVIDER dono do serviço, sem transferi-lo para outro prestador",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN') or (@serviceOfferingService.isOwner(#id, principal.id) and #request.providerId() == principal.id)")
     public ResponseEntity<ServiceResponse> update(
@@ -151,13 +151,13 @@ public class ServiceOfferingController {
             @ApiResponse(responseCode = "200", description = "Serviço atualizado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Algum campo enviado é inválido (ex.: preço menor ou igual "
                     + "a zero), JSON malformado ou id em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum serviço com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o PROVIDER dono do serviço",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN') or @serviceOfferingService.isOwner(#id, principal.id)")
     public ResponseEntity<ServiceResponse> patch(
@@ -173,13 +173,13 @@ public class ServiceOfferingController {
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Serviço excluído; sem corpo na resposta"),
             @ApiResponse(responseCode = "400", description = "Id em formato inválido",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "Nenhum serviço com o id informado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Apenas ADMIN ou o PROVIDER dono do serviço",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "Erro interno inesperado",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PreAuthorize("hasRole('ADMIN') or @serviceOfferingService.isOwner(#id, principal.id)")
     public ResponseEntity<Void> delete(

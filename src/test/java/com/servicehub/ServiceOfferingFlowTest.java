@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -70,8 +71,8 @@ class ServiceOfferingFlowTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\": \"\", \"price\": -10, \"category\": \"ELECTRICAL\", \"providerId\": 1}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(containsString("price"))))
-                .andExpect(jsonPath("$.details", hasItem(containsString("title"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("price")))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("title")));
 
         mockMvc.perform(delete("/api/v1/services/{id}", serviceId).header("Authorization", token))
                 .andExpect(status().isNoContent());
@@ -99,6 +100,7 @@ class ServiceOfferingFlowTest {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"cliente.teste@servicehub.com\", \"password\": \"errada123\"}"))
                 .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.type").value("urn:servicehub:problem:unauthorized"))
                 .andExpect(jsonPath("$.status").value(401));
     }
 
@@ -114,6 +116,8 @@ class ServiceOfferingFlowTest {
                                 {"title": "Faxina", "price": 100.00, "category": "CLEANING", "providerId": %d}
                                 """.formatted(clientId)))
                 .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:servicehub:problem:forbidden"))
                 .andExpect(jsonPath("$.status").value(403));
 
         mockMvc.perform(get("/api/v1/users").header("Authorization", token))
@@ -121,13 +125,13 @@ class ServiceOfferingFlowTest {
     }
 
     @Test
-    @DisplayName("deve retornar 422 quando alguém tenta se cadastrar como ADMIN")
-    void deveRetornar422QuandoCadastroPublicoComoAdmin() throws Exception {
+    @DisplayName("deve retornar 409 quando alguém tenta se cadastrar como ADMIN")
+    void deveRetornar409QuandoCadastroPublicoComoAdmin() throws Exception {
         mockMvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"fullName": "Intruso", "email": "intruso@servicehub.com", "password": "%s", "role": "ADMIN"}
                                 """.formatted(PASSWORD)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isConflict());
     }
 
     private long createUser(String email, String role) throws Exception {

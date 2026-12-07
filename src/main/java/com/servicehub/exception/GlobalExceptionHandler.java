@@ -1,16 +1,18 @@
 package com.servicehub.exception;
 
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
-import com.servicehub.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -19,123 +21,163 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.time.LocalDateTime;
+import java.net.URI;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * Converte toda exceção em ProblemDetail (RFC 9457), servido como application/problem+json,
+ * com type, title, status, detail, instance e timestamp. Erros de validação trazem também a lista errors.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
-        return build(HttpStatus.NOT_FOUND, ex.getMessage(), request, List.of());
+    public ResponseEntity<ProblemDetail> handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ProblemTypes.NOT_FOUND, "Recurso não encontrado", ex.getMessage(), request);
     }
 
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex, HttpServletRequest request) {
-        return build(HttpStatus.CONFLICT, ex.getMessage(), request, List.of());
+    public ResponseEntity<ProblemDetail> handleConflict(ConflictException ex, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, ProblemTypes.EMAIL_ALREADY_EXISTS, "E-mail já cadastrado", ex.getMessage(),
+                request);
     }
 
     /** Garante o 409 mesmo se duas requisições simultâneas passarem pela checagem de e-mail duplicado. */
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex,
+    public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex,
                                                              HttpServletRequest request) {
         log.warn("Violação de integridade: {}", ex.getMostSpecificCause().getMessage());
-        return build(HttpStatus.CONFLICT, "A operação viola uma restrição do banco de dados (ex.: e-mail duplicado)",
-                request, List.of());
+        return problem(HttpStatus.CONFLICT, ProblemTypes.BUSINESS_RULE, "Regra de negócio violada",
+                "A operação viola uma restrição do banco de dados (ex.: registro duplicado)", request);
     }
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException ex, HttpServletRequest request) {
-        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request, List.of());
+    public ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, ProblemTypes.BUSINESS_RULE, "Regra de negócio violada", ex.getMessage(),
+                request);
     }
 
     /** Credenciais erradas no login ou usuário inativo. */
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
-        return build(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos, ou usuário inativo", request, List.of());
+    public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        return problem(HttpStatus.UNAUTHORIZED, ProblemTypes.UNAUTHORIZED, "Não autenticado",
+                "E-mail ou senha inválidos, ou usuário inativo", request);
     }
 
-    /** Negado por @PreAuthorize. Sem este handler o catch-all abaixo transformaria o 403 em 500. */
+    /** Negado por @PreAuthorize ou por regra de dono no service. */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        return build(HttpStatus.FORBIDDEN, "Seu perfil não tem permissão para esta operação", request, List.of());
+    public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return problem(HttpStatus.FORBIDDEN, ProblemTypes.FORBIDDEN, "Acesso negado",
+                "Seu perfil não tem permissão para esta operação", request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex,
+    public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex,
                                                           HttpServletRequest request) {
-        List<String> details = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .sorted()
+        List<Map<String, String>> errors = ex.getBindingResult().getFieldErrors().stream()
+                .sorted(Comparator.comparing(FieldError::getField))
+                .map(error -> fieldError(error.getField(), error.getDefaultMessage()))
                 .toList();
-        return build(HttpStatus.BAD_REQUEST, "Um ou mais campos são inválidos", request, details);
+        return validationProblem("Um ou mais campos estão inválidos.", errors, request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException ex,
+    public ResponseEntity<ProblemDetail> handleNotReadable(HttpMessageNotReadableException ex,
                                                           HttpServletRequest request) {
-        List<String> details = List.of();
+        List<Map<String, String>> errors = List.of();
         if (ex.getCause() instanceof InvalidFormatException ife && !ife.getPath().isEmpty()) {
             String field = ife.getPath().getLast().getFieldName();
-            String detail = field + ": valor '" + ife.getValue() + "' inválido";
+            String message = "valor '" + ife.getValue() + "' inválido";
             if (ife.getTargetType().isEnum()) {
-                detail += ". Valores aceitos: " + Arrays.toString(ife.getTargetType().getEnumConstants());
+                message += ". Valores aceitos: " + Arrays.toString(ife.getTargetType().getEnumConstants());
             }
-            details = List.of(detail);
+            errors = List.of(fieldError(field, message));
         }
-        return build(HttpStatus.BAD_REQUEST, "Corpo da requisição ausente, malformado ou com valor inválido",
-                request, details);
+        return validationProblem("Corpo da requisição ausente, malformado ou com valor inválido.", errors, request);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+    public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                            HttpServletRequest request) {
         String expected = ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "desconhecido";
-        String detail = ex.getName() + ": valor '" + ex.getValue() + "' inválido, tipo esperado " + expected;
+        String message = "valor '" + ex.getValue() + "' inválido, tipo esperado " + expected;
         if (ex.getRequiredType() != null && ex.getRequiredType().isEnum()) {
-            detail += ". Valores aceitos: " + Arrays.toString(ex.getRequiredType().getEnumConstants());
+            message += ". Valores aceitos: " + Arrays.toString(ex.getRequiredType().getEnumConstants());
         }
-        return build(HttpStatus.BAD_REQUEST, "Parâmetro com formato inválido", request, List.of(detail));
+        return validationProblem("Parâmetro com formato inválido.", List.of(fieldError(ex.getName(), message)),
+                request);
     }
 
     /** Ex.: ?sort=campoInexistente */
     @ExceptionHandler(PropertyReferenceException.class)
-    public ResponseEntity<ErrorResponse> handlePropertyReference(PropertyReferenceException ex,
+    public ResponseEntity<ProblemDetail> handlePropertyReference(PropertyReferenceException ex,
                                                                  HttpServletRequest request) {
-        return build(HttpStatus.BAD_REQUEST, "Parâmetro de ordenação inválido", request, List.of(ex.getMessage()));
+        return validationProblem("Parâmetro de ordenação inválido.", List.of(fieldError("sort", ex.getMessage())),
+                request);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
-        return build(HttpStatus.NOT_FOUND, "Rota não encontrada", request, List.of());
+    public ResponseEntity<ProblemDetail> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ProblemTypes.NOT_FOUND, "Recurso não encontrado", "Rota não encontrada",
+                request);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+    public ResponseEntity<ProblemDetail> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
                                                                   HttpServletRequest request) {
-        return build(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(), request, List.of());
+        return problem(HttpStatus.METHOD_NOT_ALLOWED, ProblemTypes.METHOD_NOT_ALLOWED, "Método não permitido",
+                "O método " + ex.getMethod() + " não é suportado nesta rota", request);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleMediaType(HttpMediaTypeNotSupportedException ex,
+    public ResponseEntity<ProblemDetail> handleMediaType(HttpMediaTypeNotSupportedException ex,
                                                          HttpServletRequest request) {
-        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type não suportado; use application/json",
-                request, List.of());
+        return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ProblemTypes.UNSUPPORTED_MEDIA_TYPE,
+                "Content-Type não suportado", "Content-Type não suportado; use application/json", request);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGeneric(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleGeneric(Exception ex, HttpServletRequest request) {
         log.error("Erro inesperado em {} {}", request.getMethod(), request.getRequestURI(), ex);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno inesperado. Tente novamente mais tarde",
-                request, List.of());
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, ProblemTypes.INTERNAL_ERROR, "Erro interno",
+                "Erro interno inesperado. Tente novamente mais tarde", request);
     }
 
-    private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, HttpServletRequest request,
-                                                List<String> details) {
-        ErrorResponse body = new ErrorResponse(LocalDateTime.now(), status.value(), status.getReasonPhrase(),
-                message, request.getRequestURI(), details);
-        return ResponseEntity.status(status).body(body);
+    /** Monta o ProblemDetail padrão da API. Também usado pelos handlers de 401/403 do Spring Security. */
+    public static ProblemDetail build(HttpStatus status, URI type, String title, String detail, String instance) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setType(type);
+        problem.setTitle(title);
+        problem.setInstance(URI.create(instance));
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
+    }
+
+    private static ResponseEntity<ProblemDetail> validationProblem(String detail, List<Map<String, String>> errors,
+                                                                   HttpServletRequest request) {
+        ProblemDetail problem = build(HttpStatus.BAD_REQUEST, ProblemTypes.VALIDATION_ERROR, "Dados inválidos", detail,
+                request.getRequestURI());
+        problem.setProperty("errors", errors);
+        return respond(problem);
+    }
+
+    private static ResponseEntity<ProblemDetail> problem(HttpStatus status, URI type, String title, String detail,
+                                                         HttpServletRequest request) {
+        return respond(build(status, type, title, detail, request.getRequestURI()));
+    }
+
+    private static ResponseEntity<ProblemDetail> respond(ProblemDetail problem) {
+        return ResponseEntity.status(problem.getStatus())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    private static Map<String, String> fieldError(String field, String message) {
+        return Map.of("field", field == null ? "" : field, "message", message == null ? "inválido" : message);
     }
 }

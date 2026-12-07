@@ -3,10 +3,10 @@ package com.servicehub.config;
 import com.servicehub.repository.UserRepository;
 import com.servicehub.security.JwtAuthFilter;
 import com.servicehub.security.JwtService;
+import com.servicehub.security.ProblemResponseWriter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -19,7 +19,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import java.util.Locale;
@@ -35,7 +34,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService,
-                                           UserDetailsService userDetailsService) throws Exception {
+                                           UserDetailsService userDetailsService,
+                                           ProblemResponseWriter problemResponseWriter) throws Exception {
         http
                 // API stateless com token no header: sem cookie de sessão, não há o que um ataque CSRF explorar
                 .csrf(AbstractHttpConfigurer::disable)
@@ -44,8 +44,9 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
                         .anyRequest().authenticated())
-                // Sem token válido: 401 (sem httpBasic/formLogin o padrão do Spring seria 403)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // Sem token válido: 401; autenticado sem permissão: 403. Ambos em ProblemDetail
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(problemResponseWriter)
+                        .accessDeniedHandler(problemResponseWriter))
                 .addFilterBefore(new JwtAuthFilter(jwtService, userDetailsService),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();

@@ -9,6 +9,7 @@ import com.servicehub.model.User;
 import com.servicehub.model.UserRole;
 import com.servicehub.repository.UserRepository;
 import com.servicehub.security.JwtService;
+import com.servicehub.security.ProblemResponseWriter;
 import com.servicehub.service.ServiceOfferingService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Camada web isolada: SecurityFilterChain real, @PreAuthorize real e ServiceOfferingService mockado. */
 @WebMvcTest(ServiceOfferingController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ProblemResponseWriter.class})
 class ServiceOfferingControllerTest {
 
     @Autowired
@@ -114,8 +115,8 @@ class ServiceOfferingControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\": \"\", \"price\": 0, \"category\": \"ELECTRICAL\", \"providerId\": 1}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(containsString("title"))))
-                .andExpect(jsonPath("$.details", hasItem(containsString("price"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("title")))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("price")));
     }
 
     @Test
