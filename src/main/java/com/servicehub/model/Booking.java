@@ -20,7 +20,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Agendamento: um cliente contratando um serviço. Tabela service_requests do schema de referência. */
+/** Ordem de serviço: um usuário contratando um serviço. Tabela service_requests do schema de referência. */
 @Entity
 @Table(name = "service_requests")
 @Getter
@@ -46,6 +46,12 @@ public class Booking {
 
     @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalPrice;
+
+    @Column(name = "scheduled_at")
+    private LocalDateTime scheduledAt;
+
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

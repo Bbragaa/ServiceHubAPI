@@ -113,6 +113,13 @@ public class GlobalExceptionHandler {
                 request);
     }
 
+    @ExceptionHandler(InvalidParameterException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidParameter(InvalidParameterException ex,
+                                                                HttpServletRequest request) {
+        return validationProblem("Parâmetro com valor inválido.",
+                List.of(fieldError(ex.getParameter(), ex.getMessage())), request);
+    }
+
     /** Ex.: ?sort=campoInexistente */
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<ProblemDetail> handlePropertyReference(PropertyReferenceException ex,

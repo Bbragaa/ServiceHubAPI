@@ -9,7 +9,7 @@ type Query {
 }
 
 type Mutation {
-    "Cliente contrata um serviço. CLIENT só contrata em nome próprio; ADMIN em nome de qualquer cliente"
+    "Usuário contrata um serviço. CLIENT e PROVIDER só contratam em nome próprio; ADMIN em nome de qualquer usuário"
     bookService(serviceId: ID!, clientId: ID!): Booking!
     "Ativa/desativa um serviço no catálogo. Apenas ADMIN ou o prestador dono"
     updateServiceStatus(id: ID!, active: Boolean!): Service!

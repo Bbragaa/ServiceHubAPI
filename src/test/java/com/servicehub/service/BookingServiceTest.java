@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -67,14 +68,37 @@ class BookingServiceTest {
     }
 
     @Test
-    @DisplayName("deve recusar agendamento quando quem contrata não é CLIENT")
-    void deveLancarExcecaoQuandoContratanteNaoEhCliente() {
+    @DisplayName("RN06: deve recusar quando o prestador tenta contratar o próprio serviço")
+    void deveLancarExcecaoQuandoPrestadorContrataProprioServico() {
         when(serviceRepository.findById(10L)).thenReturn(Optional.of(service(true)));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, UserRole.PROVIDER)));
 
         assertThatThrownBy(() -> bookingService.book(10L, 1L))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("CLIENT");
+                .hasMessageContaining("próprio serviço");
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RN06: deve permitir que um PROVIDER contrate o serviço de outro prestador")
+    void devePermitirQuePrestadorContrateServicoDeOutro() {
+        when(serviceRepository.findById(10L)).thenReturn(Optional.of(service(true)));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user(2L, UserRole.PROVIDER)));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookingResponse response = bookingService.book(10L, 2L);
+
+        assertThat(response.clientId()).isEqualTo(2L);
+        assertThat(response.providerId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("RN06: deve negar com 403 quando um ADMIN tenta abrir ordem")
+    void deveNegarQuandoAdminAbreOrdem() {
+        when(serviceRepository.findById(10L)).thenReturn(Optional.of(service(true)));
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user(9L, UserRole.ADMIN)));
+
+        assertThatThrownBy(() -> bookingService.book(10L, 9L)).isInstanceOf(AccessDeniedException.class);
         verify(bookingRepository, never()).save(any());
     }
 

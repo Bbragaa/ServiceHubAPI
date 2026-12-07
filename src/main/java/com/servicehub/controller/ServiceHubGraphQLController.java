@@ -58,7 +58,7 @@ public class ServiceHubGraphQLController {
     }
 
     @MutationMapping
-    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENT') and #clientId == principal.id)")
+    @PreAuthorize("hasRole('ADMIN') or #clientId == principal.id")
     public BookingResponse bookService(@Argument Long serviceId, @Argument Long clientId) {
         return bookingService.book(serviceId, clientId);
     }
