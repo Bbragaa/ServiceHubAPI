@@ -43,6 +43,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/services/*/reviews", "/api/v1/reviews/*").permitAll()
                         .anyRequest().authenticated())
                 // Sem token válido: 401; autenticado sem permissão: 403. Ambos em ProblemDetail
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(problemResponseWriter)
