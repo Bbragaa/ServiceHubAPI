@@ -1,15 +1,36 @@
+# docker compose up -d --build  → API em http://localhost:8090 e PostgreSQL, sem passo manual.
+# Todas as variáveis têm valor padrão; para trocar, copie .env.example para .env.
 services:
   db:
     image: postgres:15
-    container_name: servicehub-db
     environment:
-      POSTGRES_USER: servicehub
-      POSTGRES_PASSWORD: secret
+      POSTGRES_USER: ${DB_USER:-servicehub}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
       POSTGRES_DB: servicehub
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5433}:5432"
     volumes:
       - servicehub-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-servicehub} -d servicehub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    ports:
+      - "${API_PORT:-8090}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/servicehub
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-servicehub}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-secret}
+      JWT_SECRET: ${JWT_SECRET:-qUvU9a6iOFHCXVmOJda6rguHraG37DHHyW1oimPNJxg=}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   servicehub-data:
