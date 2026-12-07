@@ -22,7 +22,7 @@ public record ServiceResponse(
         @Schema(description = "Preço em reais", example = "150.00")
         BigDecimal price,
 
-        @Schema(description = "Categoria", example = "ELECTRICAL")
+        @Schema(description = "Categoria", example = "ELETRICA")
         ServiceCategory category,
 
         @Schema(description = "Indica se o serviço está ativo no catálogo", example = "true")

@@ -26,7 +26,7 @@ public record ServicePatchRequest(
         @Digits(integer = 8, fraction = 2)
         BigDecimal price,
 
-        @Schema(description = "Nova categoria", example = "ELECTRICAL")
+        @Schema(description = "Nova categoria", example = "ELETRICA")
         ServiceCategory category,
 
         @Schema(description = "Ativa (true) ou desativa (false) o serviço no catálogo", example = "false")

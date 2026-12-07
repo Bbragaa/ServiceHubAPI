@@ -113,7 +113,7 @@ class ServiceOfferingControllerTest {
     void deveRetornar400QuandoCamposInvalidos() throws Exception {
         mockMvc.perform(post("/api/v1/services").with(user(provider))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\": \"\", \"price\": 0, \"category\": \"ELECTRICAL\", \"providerId\": 1}"))
+                        .content("{\"title\": \"\", \"price\": 0, \"category\": \"ELETRICA\", \"providerId\": 1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("title")))
                 .andExpect(jsonPath("$.errors[*].field", hasItem("price")));
@@ -134,12 +134,12 @@ class ServiceOfferingControllerTest {
     }
 
     private static ServiceRequest validRequest(Long providerId) {
-        return new ServiceRequest("Troca de chuveiro", null, new BigDecimal("80.00"), ServiceCategory.ELECTRICAL,
+        return new ServiceRequest("Troca de chuveiro", null, new BigDecimal("80.00"), ServiceCategory.ELETRICA,
                 providerId);
     }
 
     private static ServiceResponse response(Long id, String title) {
-        return new ServiceResponse(id, title, null, new BigDecimal("80.00"), ServiceCategory.ELECTRICAL, true, 1L,
+        return new ServiceResponse(id, title, null, new BigDecimal("80.00"), ServiceCategory.ELETRICA, true, 1L,
                 "Carlos Eduardo Souza", LocalDateTime.now(), LocalDateTime.now());
     }
 

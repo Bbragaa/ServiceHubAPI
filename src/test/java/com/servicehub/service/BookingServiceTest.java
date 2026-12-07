@@ -83,7 +83,7 @@ class BookingServiceTest {
         service.setId(10L);
         service.setTitle("Instalação elétrica");
         service.setPrice(new BigDecimal("150.00"));
-        service.setCategory(ServiceCategory.ELECTRICAL);
+        service.setCategory(ServiceCategory.ELETRICA);
         service.setActive(active);
         service.setProvider(user(1L, UserRole.PROVIDER));
         return service;

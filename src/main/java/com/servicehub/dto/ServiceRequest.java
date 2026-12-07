@@ -34,7 +34,7 @@ public record ServiceRequest(
         @Digits(integer = 8, fraction = 2)
         BigDecimal price,
 
-        @Schema(description = "Categoria do serviço", example = "ELECTRICAL", requiredMode = REQUIRED)
+        @Schema(description = "Categoria do serviço", example = "ELETRICA", requiredMode = REQUIRED)
         @NotNull
         ServiceCategory category,
 

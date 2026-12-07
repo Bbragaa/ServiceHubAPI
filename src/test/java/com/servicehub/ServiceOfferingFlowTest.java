@@ -49,7 +49,7 @@ class ServiceOfferingFlowTest {
 
         String body = """
                 {"title": "Instalação de chuveiro", "description": "Troca completa", "price": 120.00,
-                 "category": "ELECTRICAL", "providerId": %d}
+                 "category": "ELETRICA", "providerId": %d}
                 """.formatted(providerId);
         String created = mockMvc.perform(post("/api/v1/services").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -69,7 +69,7 @@ class ServiceOfferingFlowTest {
 
         mockMvc.perform(post("/api/v1/services").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\": \"\", \"price\": -10, \"category\": \"ELECTRICAL\", \"providerId\": 1}"))
+                        .content("{\"title\": \"\", \"price\": -10, \"category\": \"ELETRICA\", \"providerId\": 1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("price")))
                 .andExpect(jsonPath("$.errors[*].field", hasItem("title")));
@@ -113,7 +113,7 @@ class ServiceOfferingFlowTest {
         mockMvc.perform(post("/api/v1/services").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "Faxina", "price": 100.00, "category": "CLEANING", "providerId": %d}
+                                {"title": "Faxina", "price": 100.00, "category": "LIMPEZA", "providerId": %d}
                                 """.formatted(clientId)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))

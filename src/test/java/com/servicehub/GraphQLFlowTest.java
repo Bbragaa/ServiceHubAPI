@@ -66,7 +66,7 @@ class GraphQLFlowTest {
         service = new ServiceOffering();
         service.setTitle("Faxina completa");
         service.setPrice(new BigDecimal("200.00"));
-        service.setCategory(ServiceCategory.CLEANING);
+        service.setCategory(ServiceCategory.LIMPEZA);
         service.setProvider(provider);
         service = serviceRepository.save(service);
     }

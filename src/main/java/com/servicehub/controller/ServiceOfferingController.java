@@ -90,7 +90,7 @@ public class ServiceOfferingController {
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<PagedModel<ServiceResponse>> findAll(
-            @Parameter(description = "Categoria do serviço", example = "ELECTRICAL", required = false)
+            @Parameter(description = "Categoria do serviço", example = "ELETRICA", required = false)
             @RequestParam(required = false) ServiceCategory category,
             @Parameter(description = "Preço mínimo em reais (inclusivo)", example = "50.00", required = false)
             @RequestParam(required = false) BigDecimal minPrice,

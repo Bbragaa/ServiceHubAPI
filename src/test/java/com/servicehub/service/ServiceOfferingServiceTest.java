@@ -49,7 +49,7 @@ class ServiceOfferingServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, UserRole.PROVIDER)));
         when(serviceRepository.save(any(ServiceOffering.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var request = new ServiceRequest("Instalação <script>alert(1)</script>", null, new BigDecimal("150.00"),
-                ServiceCategory.ELECTRICAL, 1L);
+                ServiceCategory.ELETRICA, 1L);
 
         ServiceResponse response = serviceOfferingService.create(request);
 
@@ -61,7 +61,7 @@ class ServiceOfferingServiceTest {
     @DisplayName("deve lançar BusinessException quando o providerId pertence a um CLIENT")
     void deveLancarExcecaoQuandoProviderEhCliente() {
         when(userRepository.findById(5L)).thenReturn(Optional.of(user(5L, UserRole.CLIENT)));
-        var request = new ServiceRequest("Faxina", null, new BigDecimal("100.00"), ServiceCategory.CLEANING, 5L);
+        var request = new ServiceRequest("Faxina", null, new BigDecimal("100.00"), ServiceCategory.LIMPEZA, 5L);
 
         assertThatThrownBy(() -> serviceOfferingService.create(request))
                 .isInstanceOf(BusinessException.class)
