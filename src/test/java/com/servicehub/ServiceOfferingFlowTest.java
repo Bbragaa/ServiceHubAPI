@@ -97,7 +97,7 @@ class ServiceOfferingFlowTest {
     void deveRetornar401QuandoSenhaErrada() throws Exception {
         createUser("cliente.teste@servicehub.com", "CLIENT");
 
-        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"cliente.teste@servicehub.com\", \"password\": \"errada123\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.type").value("urn:servicehub:problem:unauthorized"))
@@ -134,6 +134,27 @@ class ServiceOfferingFlowTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    @DisplayName("POST /api/v1/auth/register deve cadastrar e nunca devolver a senha")
+    void deveCadastrarPeloRegisterSemExporSenha() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName": "Maria Silva", "email": "Maria.Silva@Email.com", "password": "%s", "role": "PROVIDER"}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", containsString("/api/v1/users/")))
+                .andExpect(jsonPath("$.email").value("maria.silva@email.com"))
+                .andExpect(jsonPath("$.role").value("PROVIDER"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"maria.silva@email.com\", \"password\": \"%s\"}".formatted(PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.expiresIn").value(86400));
+    }
+
     private long createUser(String email, String role) throws Exception {
         String body = """
                 {"fullName": "%s", "email": "%s", "password": "%s", "role": "%s"}
@@ -148,11 +169,11 @@ class ServiceOfferingFlowTest {
 
     /** Faz login e devolve o valor pronto para o header Authorization. */
     private String login(String email) throws Exception {
-        String response = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String response = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, PASSWORD)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("Bearer"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andReturn().getResponse().getContentAsString();
-        return "Bearer " + objectMapper.readTree(response).get("token").asText();
+        return "Bearer " + objectMapper.readTree(response).get("accessToken").asText();
     }
 }

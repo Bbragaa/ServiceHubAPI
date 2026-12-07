@@ -27,7 +27,7 @@ public class OpenApiConfig {
                                 API REST da plataforma ServiceHub, que conecta prestadores de serviço \
                                 (eletricistas, diaristas, professores particulares, técnicos etc.) a clientes. \
                                 Nesta versão estão disponíveis o cadastro de usuários (prestadores e clientes) \
-                                e o catálogo de serviços oferecidos pelos prestadores. Faça login em                                 POST /api/auth/login e use o botão Authorize com o token JWT.""")
+                                e o catálogo de serviços oferecidos pelos prestadores. Faça login em                                 POST /api/v1/auth/login e use o botão Authorize com o token JWT.""")
                         .version("v1.0.0")
                         .contact(new Contact()
                                 .name("Artur Braga")

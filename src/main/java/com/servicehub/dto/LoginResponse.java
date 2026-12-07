@@ -3,16 +3,16 @@ package com.servicehub.dto;
 import com.servicehub.model.UserRole;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(description = "Token JWT emitido no login. Envie no header Authorization: Bearer <token>")
+@Schema(description = "Token JWT emitido no login. Envie no header Authorization: Bearer <accessToken>")
 public record LoginResponse(
 
         @Schema(description = "Token JWT assinado com HS256", example = "eyJhbGciOiJIUzI1NiJ9...")
-        String token,
+        String accessToken,
 
         @Schema(description = "Tipo do token", example = "Bearer")
-        String type,
+        String tokenType,
 
-        @Schema(description = "Validade do token em milissegundos", example = "86400000")
+        @Schema(description = "Validade do token em segundos", example = "86400")
         long expiresIn,
 
         @Schema(description = "Id do usuário autenticado", example = "1")
