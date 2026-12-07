@@ -30,7 +30,7 @@ import java.util.Locale;
 public class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {
-            "/api/auth/**", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/graphiql/**", "/error"
+            "/api/auth/**", "/api/v1/info", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/graphiql/**", "/error"
     };
 
     @Bean
